@@ -1,0 +1,17 @@
+<?php
+return [
+  'app' => ['app_key' => 'GANTI_DENGAN_KUNCI_ACAK_64_KARAKTER'],
+  'db' => [
+    'host' => '127.0.0.1',
+    'port' => '3306',
+    'name' => 'spensatis_exam',
+    'user' => 'root',
+    'pass' => '',
+  ],
+  // Pertahankan akun admin/guru dari versi Apps Script. Ganti password sebelum aplikasi online.
+  'initial_admins' => [
+    ['username'=>'admin','password'=>'spensatis','name'=>'Administrator'],
+    ['username'=>'guru1','password'=>'guru12345','name'=>'Guru 1'],
+    ['username'=>'guru2','password'=>'guru12345','name'=>'Guru 2'],
+  ],
+];

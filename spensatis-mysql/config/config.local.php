@@ -12,5 +12,8 @@ return [
   'initial_admins' => [
     ['username'=>'superadmin','password'=>'spensatis','name'=>'Super Admin'],
     ['username'=>'okkywahyudha','password'=>'spensatis','name'=>'Okky Wahyudha'],
+    ['username'=>'admin','password'=>'admin','name'=>'admin'],
+    ['username'=>'DA','password'=>'spensatis','name'=>'Dewan Akbar'],
+
   ],
 ];

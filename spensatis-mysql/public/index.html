@@ -197,6 +197,19 @@
   .teks.rata-left { text-align: left; }
   .teks.rata-center { text-align: center; }
   .teks.rata-right { text-align: right; }
+  .teks sup, .teks sub, .opsi sup, .opsi sub, .adm-item sup, .adm-item sub { line-height: 0; font-size: .75em; }
+  .opsi .bl, .opsi > span:not(.huruf) { min-width: 0; }
+  .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; text-indent: 0; margin: 0 .15em; line-height: 1.25; font-size: .92em; }
+  .frac > span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 .22em; }
+  .frac > span:last-child { padding: 0 .22em; }
+  .bl { min-height: 1.4em; }
+  .bl.fc { text-align: center; text-indent: 0; }
+  .bl.fr { text-align: right; text-indent: 0; }
+  .bl.fl { text-align: left; }
+  .bl.ft { text-indent: 2em; }
+  .fmt-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+  .fmt-bar button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 5px 10px; font-weight: 700; font-size: .85rem; cursor: pointer; }
+  .fmt-bar button:hover { border-color: var(--accent); }
   .gambar { display: block; max-width: 100%; max-height: 340px; margin: 0 0 14px; border-radius: 10px; border: 1px solid var(--line); pointer-events: none; }
   .gambar-load { color: var(--muted); font-size: .9rem; margin: 0 0 12px; }
   .opsi {
@@ -1336,7 +1349,17 @@
   </select>
   <label class="lbl" for="fSoal">Soal</label>
   <textarea class="input" id="fSoal" rows="4"></textarea>
-  <small>Huruf tebal: tulis **teks** di antara dua tanda bintang.</small>
+  <div class="fmt-bar" role="toolbar" aria-label="Format teks soal">
+    <button type="button" data-fmt="bold" title="Tebal (blok teks dulu)"><b>B</b></button>
+    <button type="button" data-fmt="sup" title="Tulisan kecil atas / superscript (blok teks dulu)">x&sup2;</button>
+    <button type="button" data-fmt="frac" title="Pecahan bertingkat (tulis 1/2 lalu blok)"><span style="display:inline-flex;flex-direction:column;line-height:1;font-size:.7rem;text-align:center"><span style="border-bottom:1px solid currentColor">a</span><span>b</span></span></button>
+    <button type="button" data-fmt="sub" title="Tulisan kecil bawah / subscript (blok teks dulu)">x&#8322;</button>
+    <button type="button" data-fmt="[c]" title="Baris ini rata tengah">&#8801; Tengah</button>
+    <button type="button" data-fmt="[r]" title="Baris ini rata kanan">Kanan &#8801;</button>
+    <button type="button" data-fmt="[l]" title="Baris ini rata kiri">&#8801; Kiri</button>
+    <button type="button" data-fmt="[tab]" title="Awal paragraf menjorok">&#8677; Menjorok</button>
+  </div>
+  <small>Pengaturan ini berlaku untuk kotak yang sedang aktif: <b>Soal</b> atau salah satu <b>pilihan A–D</b>. Pecahan: #{1/2} (campuran: 2 #{1/2}). Tebal: **teks**. Atas (x²): ^{2}. Bawah (H₂O): _{2}. Per baris (tulis di awal baris): <b>[c]</b> tengah, <b>[r]</b> kanan, <b>[l]</b> kiri, <b>[tab]</b> awal paragraf menjorok. Pilih/letakkan kursor di baris lalu klik tombol di atas.</small>
   <label class="lbl" for="fGambar">Gambar (opsional)</label>
   <input class="input" id="fGambar" type="text" placeholder="Link atau ID file Google Drive" autocomplete="off">
   <label class="lbl">Pilihan jawaban &amp; kunci</label>
@@ -1798,7 +1821,7 @@
       card.appendChild(no);
 
       const teks = document.createElement('p');
-      teks.className = 'teks rata-' + (['left', 'center', 'right'].includes(s.rata) ? s.rata : 'justify'); isiTeks(teks, s.soal);
+      teks.className = 'teks rata-' + (['left', 'center', 'right'].includes(s.rata) ? s.rata : 'justify'); isiTeks(teks, s.soal, true);
       card.appendChild(teks);
 
       if (kompleks) {
@@ -1830,7 +1853,7 @@
         const hr = document.createElement('span');
         hr.className = 'huruf'; hr.textContent = h;
         const tx = document.createElement('span');
-        isiTeks(tx, s.opsi[h]);
+        isiTeks(tx, s.opsi[h], true);
         const kb = document.createElement('kbd'); kb.textContent = h;
         lb.append(inp, hr, tx, kb);
         lb.addEventListener('pointerdown', ev => riak(lb, ev));
@@ -1857,12 +1880,46 @@
   }
 
   // **teks** -> huruf tebal. Dibuat lewat DOM (bukan innerHTML) sehingga aman dari HTML sisipan.
-  function isiTeks(el, teks) {
+  function isiTeks(el, teks, blok) {
     el.textContent = '';
-    String(teks == null ? '' : teks).split(/\*\*(.+?)\*\*/g).forEach((bagian, i) => {
-      if (!bagian) return;
-      if (i % 2 === 1) { const b = document.createElement('b'); b.textContent = bagian; el.appendChild(b); }
-      else el.appendChild(document.createTextNode(bagian));
+    // inline: **tebal**  ^{atas}  _{bawah}
+    const inline = (induk, str) => {
+      const re = /\*\*(.+?)\*\*|\^\{(.+?)\}|_\{(.+?)\}|#\{([^{}\/]*)\/([^{}]*)\}/g;
+      let akhir = 0, m; str = String(str);
+      while ((m = re.exec(str))) {
+        if (m.index > akhir) induk.appendChild(document.createTextNode(str.slice(akhir, m.index)));
+        let e;
+        if (m[4] != null) {
+          e = document.createElement('span'); e.className = 'frac';
+          const n = document.createElement('span'); n.textContent = m[4].trim();
+          const d = document.createElement('span'); d.textContent = m[5].trim();
+          e.append(n, d);
+        } else {
+          e = document.createElement(m[1] != null ? 'b' : m[2] != null ? 'sup' : 'sub');
+          e.textContent = m[1] != null ? m[1] : m[2] != null ? m[2] : m[3];
+        }
+        induk.appendChild(e); akhir = re.lastIndex;
+      }
+      if (akhir < str.length) induk.appendChild(document.createTextNode(str.slice(akhir)));
+    };
+    const semua = String(teks == null ? '' : teks);
+    const penanda = /^\s*\[(c|r|l|tab)\][ \t]?/i;
+    const adaPenanda = /(^|\n)[ \t]*\[(c|r|l|tab)\]/i.test(semua);
+    // Mode non-blok (mis. pratinjau): penanda baris dibuang agar tidak tampil
+    if (!blok || !adaPenanda) {
+      inline(el, adaPenanda ? semua.split('\n').map(x => x.replace(penanda, '').replace(penanda, '')).join('\n') : semua);
+      return;
+    }
+    const kelas = { c: 'fc', r: 'fr', l: 'fl', tab: 'ft' };
+    semua.split('\n').forEach(baris => {
+      const d = document.createElement('div'); d.className = 'bl';
+      let sisa = baris;
+      for (let n = 0; n < 2; n++) {
+        const m = sisa.match(penanda);
+        if (!m) break;
+        d.classList.add(kelas[m[1].toLowerCase()]); sisa = sisa.slice(m[0].length);
+      }
+      inline(d, sisa); el.appendChild(d);
     });
   }
 
@@ -2461,13 +2518,14 @@
       no.appendChild(bd);
       if (d.gambar) { const g = document.createElement('span'); g.className = 'badge pg'; g.textContent = '🖼 gambar'; no.appendChild(g); }
       const qq = document.createElement('div');
-      qq.className = 'q'; isiTeks(qq, d.soal);
+      qq.className = 'q'; isiTeks(qq, d.soal, true);
       const ops = document.createElement('div');
       ops.className = 'adm-ops';
       ['A', 'B', 'C', 'D'].forEach(hu => {
         const sp = document.createElement('span');
         if (d.kunci.indexOf(hu) >= 0) sp.className = 'k';
-        isiTeks(sp, hu + '. ' + d[hu]);
+        sp.appendChild(document.createTextNode(hu + '. '));
+        const isi = document.createElement('span'); isiTeks(isi, d[hu], false); sp.appendChild(isi);
         if (d.kunci.indexOf(hu) >= 0) sp.appendChild(document.createTextNode(' ✓'));
         ops.appendChild(sp);
       });
@@ -2515,13 +2573,51 @@
   ['A', 'B', 'C', 'D'].forEach(hu => {
     const r = document.createElement('div');
     r.className = 'opt-row';
-    r.innerHTML = '<label class="k"><input type="checkbox" value="' + hu + '"><span>' + hu + '</span></label><input class="input" type="text" id="fOp' + hu + '" autocomplete="off">';
+    r.innerHTML = '<label class="k"><input type="checkbox" value="' + hu + '"><span>' + hu + '</span></label><textarea class="input" rows="2" id="fOp' + hu + '" autocomplete="off"></textarea>';
     $('fOpsi').appendChild(r);
+  });
+
+  let fmtTarget = null;
+  $('dlgAdm').addEventListener('focusin', e => { if (e.target.matches('#fSoal, #fOpsi textarea')) fmtTarget = e.target; });
+  document.querySelector('.fmt-bar').addEventListener('mousedown', e => e.preventDefault());
+  document.querySelector('.fmt-bar').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-fmt]'); if (!btn) return;
+    const ta = fmtTarget || $('fSoal'), v = ta.value, a = ta.selectionStart, z = ta.selectionEnd, f = btn.dataset.fmt;
+    if (f === 'frac') {
+      const sel = v.slice(a, z).trim();
+      if (sel.indexOf('/') >= 0) {
+        ta.value = v.slice(0, a) + '#{' + sel + '}' + v.slice(z);
+        ta.focus(); ta.setSelectionRange(a, a + sel.length + 3);
+      } else {
+        const isi = sel + '/';
+        ta.value = v.slice(0, a) + '#{' + isi + '}' + v.slice(z);
+        ta.focus(); ta.setSelectionRange(a + 2 + isi.length, a + 2 + isi.length);
+      }
+      return;
+    }
+    const bungkus = { bold: ['**', '**'], sup: ['^{', '}'], sub: ['_{', '}'] };
+    if (bungkus[f]) {
+      const [p, q] = bungkus[f];
+      ta.value = v.slice(0, a) + p + v.slice(a, z) + q + v.slice(z);
+      ta.focus(); ta.setSelectionRange(a + p.length, z + p.length); return;
+    }
+    const awal = v.lastIndexOf('\n', a - 1) + 1;
+    let akhir = v.indexOf('\n', z); if (akhir < 0) akhir = v.length;
+    const rataF = ['[c]', '[r]', '[l]'];
+    const baris = v.slice(awal, akhir).split('\n').map(b => {
+      let t = b; const ada = new RegExp('^\\s*\\' + f.slice(0, -1) + '\\]', 'i').test(t);
+      if (rataF.includes(f)) t = t.replace(/^\s*\[(c|r|l)\][ \t]?/i, '');
+      else t = t.replace(/^\s*\[tab\][ \t]?/i, '');
+      return ada ? t : f + ' ' + t;
+    }).join('\n');
+    ta.value = v.slice(0, awal) + baris + v.slice(akhir);
+    ta.focus(); ta.setSelectionRange(awal, awal + baris.length);
   });
 
   let formNo = '';
   function bukaForm(d) {
     formNo = d ? d.no : '';
+    fmtTarget = null;
     $('fJudul').textContent = (d ? 'Edit Soal No. ' + d.no : 'Tambah Soal') + ' · ' + admMapel + ' · Kelas ' + admKelas;
     $('fTipe').value = d ? d.tipe : 'PG';
     $('fSoal').value = d ? d.soal : '';
